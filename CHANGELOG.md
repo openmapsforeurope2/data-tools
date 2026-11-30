@@ -1,3 +1,16 @@
+## [1.2.0] - 2026-11-30
+### Added
+- Added options to extract and integrate in reference and update tables
+- Added script for au lowest level initialization
+
+### Changed
+- Updated prepare and integrate methods according to new au_matching and au_merging processes.
+
+### Fixed
+- Updated the call to ign_gcms_finalize_transaction to pass fully qualified table names (including schema).
+- Fixed reset management during iterative extraction.
+
+
 ## [1.1.0] - 2026-09-28
 ### Added
 - Added the `prepare_data` utility, including data validation.
