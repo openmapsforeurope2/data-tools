@@ -16,8 +16,8 @@ def run(
     borderCountryCode,
     boundaryType,
     suffix,
-    extract_all_countries,
-    fromUp,
+    extractAllCountries,
+    source,
     reset,
     verbose
 ):
@@ -52,7 +52,7 @@ def run(
         where_statement_boundary += (" AND " if where_statement_boundary else "") + conf['data']['common_fields']['country'] + (" = '"+country+"'" if borderCountryCode == False else " LIKE '%"+country+"%'")
         if country != "#":
             where_statement_data += (" OR " if where_statement_data else "") + conf['data']['common_fields']['country'] + (" = '"+country+"'" if borderCountryCode == False else " LIKE '%"+country+"%'")
-    where_statement_data = "("+where_statement_data+")" if not extract_all_countries else ""
+    where_statement_data = "("+where_statement_data+")" if not extractAllCountries else ""
 
     if borderCountryCode :
         where_statement_boundary += (" AND " if where_statement_boundary else "") + conf['data']['common_fields']['country'] + " LIKE '%"+borderCountryCode+"%'"
@@ -68,56 +68,44 @@ def run(
     
     theme_schema = conf['data']['themes'][theme]['schema']
     update_schema = conf['data']['themes'][theme]['u_schema']
+    reference_schema = conf['data']['themes'][theme]['r_schema']
+    id_field = conf['data']['common_fields']['id']
     
     if not tables:
         tables = conf['data']['themes'][theme]['tables']
         
     for tb in tables:
+        # CAS OME2
         wTableName = create_table_.createWorkingTable(conf, mcd, theme, tb, suffix, reset)
+        # CAS BDUNI
+        # wTableName = create_table_.createBDUniWorkingTable(conf, mcd, theme, tb, suffix, reset)
+
         wIdsTableName = create_table_.createWorkingIdsTable(conf, mcd, theme, tb, suffix, reset)
-        sourceSchema = update_schema if fromUp else theme_schema
+        sourceSchema = update_schema if source == "up" else reference_schema if source == "ref" else theme_schema
 
-        #on recupère tous les noms de champs de la table
-        # q = "SELECT string_agg(column_name,',') FROM information_schema.columns WHERE column_name NOT LIKE '%gcms%' and table_name = '"+tb+"' "+ ("AND table_schema = '"+sourceSchema+"'") if sourceSchema else ""
-        # print(u'query: {}'.format(q[:500]), flush=True)
-        # try:
-        #     cursor.execute(q)
-        # except psycopg2.Error as e:
-        #     print(e)
-        #     raise
-        # fields = cursor.fetchone()[0]
-
+        # CAS OME2
         fields = create_table_.getTableFields(mcd, theme, tb, False)
-
         fieldsTab = fields.split(",")
         fieldsTab = [x for x in fieldsTab if "gcms" not in x]
         fields = ",".join(fieldsTab)
+        # CAS BDUNI
+        # fields = create_table_.getSourceTableFields(conn, theme, tb, False)
 
-        tableSourceName = tb + (conf['data']['update']['suffix'] if fromUp else "")
+        tableSourceName = tb + (conf['data']['update']['suffix'] if source == "up" else conf['data']['reference']['suffix'] if source == "ref" else "")
         tableSourceName = getTableName(sourceSchema, tableSourceName)
 
-        ids = None
-        if not reset :
-            # on recupere tout les ids deja extraits pour ne pas les extraires a nouveau
-            q3 = "SELECT string_agg("+conf['data']['common_fields']['id']+"::character varying,',') FROM "+wIdsTableName
-            print(u'query: {}'.format(q3[:500]), flush=True)
+        if reset :
             try:
-                cursor.execute(q3)
+                cursor.execute("DELETE FROM " + wTableName + ";")
+                cursor.execute("DELETE FROM "+wIdsTableName+";")
             except psycopg2.Error as e:
+                conn.rollback()
                 print(e)
                 raise
-            ids = cursor.fetchone()[0]
-            if ids is not None:
-                ids = ids.split(',')
-                ids = "','".join(ids)
-
-        query = ""
-        if reset : query += "DELETE FROM "+wTableName+";"
-        query += "INSERT INTO "+wTableName+" ("+fields+") SELECT "+fields+" FROM "+tableSourceName
 
         where_statement_query = ""
-        if fromUp :
-            #a confirmer qu il n y a pas de colonne gcms_detruit dans tables _up (ou qu on ne prend pas ce champs en compte)
+        if source is not None :
+            #a confirmer qu il n y a pas de colonne gcms_detruit dans tables _up et _ref (ou qu on ne prend pas ce champs en compte)
             where_statement_query = where_statement_data
         else:
             where_statement_query = ((where_statement_data + " AND ") if where_statement_data else "") + "NOT gcms_detruit"
@@ -127,30 +115,72 @@ def run(
         
         if 'where' in conf['border_extract'] and conf['border_extract']['where']:
             where_statement_query += (" AND " if where_statement_query else "") + conf['border_extract']['where']
-        if not reset and ids is not None:
-            where_statement_query += (" AND " if where_statement_query else "") + conf['data']['common_fields']['id']+" NOT IN ('"+ids+"')"
 
-        if where_statement_query:
-            query += " WHERE " + where_statement_query
+        where_clause = (
+            " WHERE " + where_statement_query
+            if where_statement_query
+            else ""
+        )
 
-        print(u'query: {}'.format(query[:500]), flush=True)
+        # Récupération des identifiants des objets à intégrer
+        q1 = (
+            "SELECT " + id_field
+            + " FROM " + tableSourceName
+            + where_clause
+        )
+
+        print(u'query: {}'.format(q1[:500]), flush=True)
         try:
-            cursor.execute(query)
+            cursor.execute(q1)
         except psycopg2.Error as e:
+            conn.rollback()
             print(e)
             raise
-        conn.commit()
+        object_ids = [row[0] for row in cursor.fetchall()]
 
-        # on enregistre tous les identifiants des objects extraits
-        q2 = "DELETE FROM "+wIdsTableName+";"
-        q2 += "INSERT INTO "+wIdsTableName+" ("+conf['data']['common_fields']['id']+") SELECT "+conf['data']['common_fields']['id']+" FROM "+wTableName
+        # Enregistrement des identifiants
+        q2 = (
+            "INSERT INTO " + wIdsTableName
+            + " (" + id_field + ")"
+            + " SELECT unnest(%s::uuid[])"
+            + " ON CONFLICT (" + id_field + ") DO NOTHING"
+        )
+
         print(u'query: {}'.format(q2[:500]), flush=True)
         try:
-            cursor.execute(q2)
+            if object_ids:
+                cursor.execute(q2, (object_ids,))
         except psycopg2.Error as e:
+            conn.rollback()
             print(e)
             raise
+
+        # Insertion des objets correspondants
+        if object_ids:
+            fields_list = [f.strip() for f in fields.split(",")]
+
+            update_fields = [
+                f"{f} = EXCLUDED.{f}"
+                for f in fields_list
+                if f != id_field
+            ]
+
+            q3 = (
+                "INSERT INTO " + wTableName
+                + " (" + fields + ")"
+                + " SELECT " + fields
+                + " FROM " + tableSourceName
+                + " WHERE " + id_field + " = ANY(%s::uuid[])"
+                + " ON CONFLICT (" + id_field + ") DO UPDATE SET "
+                + ", ".join(update_fields)
+            )
+
+            try:
+                cursor.execute(q3, (object_ids,))
+            except psycopg2.Error as e:
+                conn.rollback()
+                print(e)
+                raise
+
         conn.commit()
 
-    cursor.close()
-    conn.close()

@@ -87,8 +87,6 @@ def run(
             hTableName = getTableName(history_schema, tb)+conf['data']['history']['suffix']
             
             # on fait la mise à jour inverse pour les objets présent dans l'historique
-            ## on liste les objets modifiés (mises à jour et suppressions)
-            # q2 = "SELECT "+id_field+" FROM "+hTableName+" WHERE "+numrecmodif_field+" = "+str(numrec)+" AND gcms_detruit = false"
             q2 = "SELECT "+id_field+" FROM "+hTableName+" WHERE "+numrecmodif_field+" = "+str(numrec)
             print(u'q2: {}'.format(q2[:500]), flush=True)
             try:
@@ -98,17 +96,6 @@ def run(
                 raise
             tuples_m = cursor.fetchall()
             ids_m_quoted = [ "'"+t[0]+"'" for t in tuples_m ]
-
-            ## on liste les objets ressuscités
-            # q3 = "SELECT "+id_field+" FROM "+hTableName+" WHERE "+numrecmodif_field+" = "+str(numrec)+" AND gcms_detruit = true"
-            # print(u'q2: {}'.format(q3[:500]), flush=True)
-            # try:
-            #     cursor.execute(q3)
-            # except psycopg2.Error as e:
-            #     print(e)
-            #     raise
-            # tuples_r = cursor.fetchall()
-            # ids_r_quoted = [ "'"+t[0]+"'" for t in tuples_r ]
 
             ## on liste les objets créés
             q4 = "SELECT "+id_field+" FROM "+tableName+" WHERE gcms_detruit = false AND gcms_date_modification is NULL AND "+numrec_field+" = "+str(numrec)
@@ -122,26 +109,13 @@ def run(
             tuples_c = cursor.fetchall()
             ids_c_quoted = [ "'"+t[0]+"'" for t in tuples_c ]
 
-
             # déplacement dans la table historique des objets avant mise à jour
-            # ids_mrc_quoted = ids_m_quoted + ids_r_quoted + ids_c_quoted
             ids_mrc_quoted = ids_m_quoted + ids_c_quoted
 
             if not ids_mrc_quoted :
                 continue
 
             currentNumrec = getNumRec(cursor, currentNumrec)
-
-            ids_mrc_quoted_escaped = [ "'"+t+"'" for t in ids_mrc_quoted ]
-            ids_mrc_sql_list = "'("+",".join(ids_mrc_quoted_escaped)+")'"
-
-            # q5 = "SELECT ign_add_to_history_table('"+tableName+"', "+ids_mrc_sql_list+", "+currentNumrec+")"
-            # print(u'q5: {}'.format(q5[:500]), flush=True)
-            # try:
-            #     cursor.execute(q5)
-            # except psycopg2.Error as e:
-            #     print(e)
-            #     raise
 
             # mise à jour
             ## on recupere les noms des champs
@@ -156,19 +130,18 @@ def run(
 
             ## mise à jour des objets modifié
             if ids_m_quoted :
-                q7 = "UPDATE "+tableName+" SET "
+                fields_to_update = []
+
                 for field in _fields.split(","):
-                    value = hTableName+"."+field
                     if field == id_field:
                         continue
                     if field == numrec_field:
                         continue
-                    if field ==  "begin_lifespan_version":
+                    if field in ("begin_lifespan_version", "end_lifespan_version"):
                         continue
-                    if field ==  "end_lifespan_version":
+                    if "gcms_date" in field:
                         continue
-                    if "gcms_date" in field :
-                        continue
+
                     # if field ==  "begin_lifespan_version":
                     #     value = "NOW()"
                     # elif field ==  "gcms_date_modification":
@@ -179,46 +152,24 @@ def run(
                     # # elif field ==  "gcms_date_destruction":
                     # #     value = "NULL"
                     
-                    q7 += field+" = "+value+","
+                    fields_to_update.append(f"{field} = h.{field}")
 
-                # q7 += numrec_field+" = "+currentNumrec
-                # q7 += " FROM "+hTableName+" WHERE "+tableName+"."+id_field+" = "+hTableName+"."+id_field+" AND "+tableName+"."+id_field+" IN ("+",".join(ids_m_quoted)+") AND "+numrecmodif_field+" = "+str(numrec)
-                q7 = q7[:-1] + " FROM "+hTableName+" WHERE "+tableName+"."+id_field+" = "+hTableName+"."+id_field+" AND "+tableName+"."+id_field+" IN ("+",".join(ids_m_quoted)+") AND "+numrecmodif_field+" = "+str(numrec)
-                print(u'q7: {}'.format(q7[:500]), flush=True)
-                try:
-                    cursor.execute(q7)
-                except psycopg2.Error as e:
-                    print(e)
-                    raise
+                if fields_to_update:
+                    q7 = (
+                        f"UPDATE {tableName} AS t "
+                        f"SET {', '.join(fields_to_update)} "
+                        f"FROM {hTableName} AS h "
+                        f"WHERE t.{id_field} = h.{id_field} "
+                        f"AND h.{numrecmodif_field} = %s"
+                    )
 
-            ## mise à jour des objets ressuscités à tuer
-            # if ids_r_quoted :
-            #     q8 = "UPDATE "+tableName+" SET "
-            #     for field in _fields.split(","):
-            #         value = hTableName+"."+field
-            #         if field == id_field:
-            #             continue
-            #         if field == numrec_field:
-            #             continue
-            #         if field ==  "end_lifespan_version":
-            #             value = "NOW()"
-            #         elif field ==  "gcms_date_destruction":
-            #             value = "NOW()"
-            #         elif field ==  "begin_lifespan_version":
-            #             continue
-            #         elif field ==  "gcms_date_modification":
-            #             continue
+                    print(f"q7: {q7[:500]}", flush=True)
                     
-            #         q8 += field+" = "+value+","
-
-            #     q8 += numrec_field+" = "+currentNumrec
-            #     q8 += " FROM "+hTableName+" WHERE "+tableName+"."+id_field+" = "+hTableName+"."+id_field+" AND "+tableName+"."+id_field+" IN ("+",".join(ids_r_quoted)+") AND "+hTableName+"."+numrecmodif_field+" = "+str(numrec)
-            #     print(u'q8: {}'.format(q8[:500]), flush=True)
-            #     try:
-            #         cursor.execute(q8)
-            #     except psycopg2.Error as e:
-            #         print(e)
-                    # raise
+                    try:
+                        cursor.execute(q7, (numrec,))
+                    except psycopg2.Error as e:
+                        print(e)
+                        raise
 
             ## mise à jour des objets créés à tuer
             if ids_c_quoted :
@@ -240,29 +191,11 @@ def run(
         
         print("Enregistrement de la réconciliation inverse "+currentNumrec , flush=True)
 
-        # python3 script/integrate.py -c config/conf_v6.json -T tn -t railway_link
-        # python3 script/border_extract.py -c config/conf_v6.json -T tn -t railway_link -b ch -d 400 de
-        # psql -h SMLPOPENMAPS2 -p 5432 -U postgres -d ome2_hvlsp_v6_20250521 -f ./sql/db_init/hvlsp_init/HVLSP_3_GCMS_3_HISTORIQUE.sql
-        # psql -h SMLPOPENMAPS2 -p 5432 -U postgres -d ome2_hvlsp_v6_20250521 -f ./sql/db_init/hvlsp_init/HVLSP_4_GCMS_4_OME2_ADD_HISTORY.sql
-        # python3 script/revert.py -c config/conf_v6.json -T tn -t railway_link -n 114665892
-
-        # on enregistre l'objet reconciliation
-            #numéro de réconciliation
-            #numéro de client
-            #classes impactées
-            #nom de la zone de reconciliation (ex: be#fr ?)
-            #changement zr
-            #nature de l'operation
-            #commentaire
-            #géométried de la zone de réconciliation
-            #nombre d'objets
-            #operateur zr (user)
-            #groupe/profil
-            #source --> DEFAULT NULL
+        targetTables = [getTableName(theme_schema, tb) for tb in tables]
         q10 = "SELECT ign_gcms_finalize_transaction(" \
                 +currentNumrec+',' \
                 "-1," \
-                "'"+",".join(tables)+"'," \
+                "'"+",".join(targetTables)+"'," \
                 "NULL," \
                 "NULL," \
                 "'UNDO'," \

@@ -19,12 +19,12 @@ def run(argv):
     arg_bt = None
     arg_suffix = ""
     arg_extract_all_countries = False
-    arg_from_up = False
+    arg_from = None
     arg_noreset = False
     arg_verbose = False
     
     try:
-        opts, args = getopt.getopt(argv[1:], "c:T:t:d:r:b:B:s:aunv", [
+        opts, args = getopt.getopt(argv[1:], "c:T:t:d:r:b:B:s:f:anv", [
             "conf=", 
             "theme=", 
             "table=",
@@ -33,8 +33,8 @@ def run(argv):
             "border_country=", 
             "boundary_type=",
             "suffix="
+            "from=",
             "extract_all_countries",
-            "from_up",
             "noreset", 
             "verbose"
         ])
@@ -61,10 +61,10 @@ def run(argv):
             arg_bt = arg
         elif opt in ("-s", "--suffix"):
             arg_suffix = arg
+        elif opt in ("-f", "--from"):
+            arg_from = arg
         elif opt in ("-a", "--extract_all_countries"):
             arg_extract_all_countries = True
-        elif opt in ("-u", "--from_up"):
-            arg_from_up = True
         elif opt in ("-n", "--noreset"):
             arg_noreset = True
         elif opt in ("-v", "--verbose"):
@@ -78,8 +78,8 @@ def run(argv):
     print('border country:', arg_bcc)
     print('boundary type:', arg_bt)
     print('suffix:', arg_suffix)
+    print('from:', arg_from)
     print('arg_extract_all_countries:', arg_extract_all_countries)
-    print('from up:', arg_from_up)
     print('codes:', args)
     print('reset:', (not arg_noreset))
     print('verbose:', arg_verbose)
@@ -102,6 +102,10 @@ def run(argv):
 
     if len(args) == 2 and len(arg_bcc) > 0 :
         print("No boundary (-b) should be specified with 2 countries in args")
+        sys.exit(1)
+
+    if arg_from is not None and arg_from not in ['up', 'ref']  :
+        print("from (-f) should be chosen among values : up, ref")
         sys.exit(1)
 
     #conf
@@ -148,7 +152,7 @@ def run(argv):
                 len(arg_bcc) == 0,
                 "_"+arg_suffix,
                 arg_extract_all_countries,
-                arg_from_up,
+                arg_from,
                 arg_verbose
             )
 
@@ -164,7 +168,7 @@ def run(argv):
                 arg_bt,
                 "_"+arg_suffix,
                 arg_extract_all_countries,
-                arg_from_up,
+                arg_from,
                 (not arg_noreset),
                 arg_verbose
             )

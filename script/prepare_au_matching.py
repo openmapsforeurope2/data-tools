@@ -13,7 +13,6 @@ def run(argv):
     arg_db_name = None
     arg_suffix = ""
     arg_verbose = False
-    arg_level = None
     
     try:
         opts, args = getopt.getopt(argv[1:], "c:b:d:s:l:v", [
@@ -21,7 +20,6 @@ def run(argv):
             "border=",
             "dbname=",
             "suffix=",
-            "level="
             "verbose"
         ])
     except getopt.GetoptError as err:
@@ -37,20 +35,13 @@ def run(argv):
             arg_db_name = arg
         elif opt in ("-s", "--suffix"):
             arg_suffix = arg
-        elif opt in ("-l", "--level"):
-            arg_level = arg
         elif opt in ("-v", "--verbose"):
             arg_verbose = True
-
-    if len(args) != 1 :
-        print("un et un seul code pays doit être renseigné en argument")
-        sys.exit(1)
         
     print('conf:', arg_conf)
     print('borders:', arg_borders)
     print('db name:', arg_db_name)
     print('suffix:', arg_suffix)
-    print('level:', arg_level)
     print('country code:', args)
     print('verbose:', arg_verbose)
 
@@ -93,18 +84,7 @@ def run(argv):
     try:
         # theme
         theme = conf['data']["themes"]["au"]["schema"]
-        
-        # tables
-        tables = set([])
-        for country in args:
-            if country not in conf['data']['operation']['au_matching']["lowest_level"]:
-                raise "lowest_level not defined in conf file for country '"+country+"'"
-            
-            levels = [arg_level] if arg_level is not None else list(range(1, conf['data']['operation']['au_matching']["lowest_level"][country] + 1))
-
-            for level in levels:
-                tables.add(conf['data']['operation']['au_matching']["table_name_prefix"]+str(level))
-        tables = list(tables)
+        tables = [conf['data']['operation']['au_matching']['source_tables']['geometry_table']['name']]
     
         # prepare
         prepare_data_.run(

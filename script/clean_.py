@@ -78,7 +78,8 @@ def extract_data(
         distance = conf['data']['operation']['cleaning']['themes'][theme]['extraction_distance'][country]
 
     extract_all_country = False
-    border_extract_with_neighbors_.run(conf, mcd, theme, tables, distance, country, borders, inDispute, all, suffix, extract_all_country, fromUp, verbose)
+    source = "up" if fromUp else None
+    border_extract_with_neighbors_.run(conf, mcd, theme, tables, distance, country, borders, inDispute, all, suffix, extract_all_country, source, verbose)
 
 
 def run(

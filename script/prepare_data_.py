@@ -184,22 +184,22 @@ def extract_data(
         borderCountryCode = None
         boundaryType = None
         extract_all_countries = False
-        fromUp = False
+        source = None
         reset = True
         distance = get_extraction_distance(conf, operation, countryCodes, theme)
 
-        border_extract_.run(conf, mcd, theme, tables, distance, countryCodes, borderCountryCode, boundaryType, suffix, extract_all_countries, fromUp, reset, verbose)
+        border_extract_.run(conf, mcd, theme, tables, distance, countryCodes, borderCountryCode, boundaryType, suffix, extract_all_countries, source, reset, verbose)
 
     elif operation == "au_matching" :
         inDispute = None
         extract_all_countries = False
-        fromUp = False
+        source = None
         allBorders = True if len(neighbors) == 0 else False
         distance = get_extraction_distance(conf, operation, countryCodes)
         if len(countryCodes) != 1:
             raise Exception('One and only one country allowed for operation: '+operation)
 
-        border_extract_with_neighbors_.run(conf, mcd, theme, tables, distance, countryCodes[0], neighbors, inDispute, allBorders, suffix, extract_all_countries, fromUp, verbose)
+        border_extract_with_neighbors_.run(conf, mcd, theme, tables, distance, countryCodes[0], neighbors, inDispute, allBorders, suffix, extract_all_countries, source, verbose)
 
     elif operation == "net_matching_validation" :
         return

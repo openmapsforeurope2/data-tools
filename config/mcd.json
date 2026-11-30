@@ -61,7 +61,8 @@
     "working_ids": {
         "id_field": {
             "objectid": {
-                "sql_type": "uuid"
+                "sql_type": "uuid",
+                "pkey": true
             }
         }
     },
@@ -948,6 +949,79 @@
                             "rank": 7
                         },
                         "land_cover_type": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 8
+                        },
+                        "valid_from":{
+                            "sql_type": "timestamp without time zone",
+                            "rank": 9
+                        },
+                        "valid_to":{
+                            "sql_type": "timestamp without time zone",
+                            "rank": 10
+                        }
+                    }
+                },
+                "basic_administrative_geometry": {
+                    "fields": {
+                        "geom": {
+                            "sql_type": "geometry(MultiPolygon,${srid})",
+                            "index": "gist",
+                            "rank": 1
+                        },
+                        "national_code": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 2
+                        },
+                        "shn": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 3
+                        },
+                        "land_cover_type": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 4
+                        },
+                        "valid_from":{
+                            "sql_type": "timestamp without time zone",
+                            "rank": 5
+                        },
+                        "valid_to":{
+                            "sql_type": "timestamp without time zone",
+                            "rank": 6
+                        }
+                    }
+                },
+                "administrative_name": {
+                    "fields": {
+                        "national_code": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 1
+                        },
+                        "shn": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 2
+                        },
+                        "national_level": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 3
+                        },
+                        "national_level_code": { 
+                            "sql_type": "character varying(255) DEFAULT '-32768'",
+                            "rank": 4
+                        },
+                        "link_to_residence_of_authority": {
+                            "sql_type": "character varying(255) DEFAULT '-32768'",
+                            "rank": 5
+                        },
+                        "name": {
+                            "sql_type": "jsonb DEFAULT '{}'::json",
+                            "rank": 6
+                        },
+                        "label": {
+                            "sql_type": "character varying(255) DEFAULT 'void_unk'",
+                            "rank": 7
+                        },
+                        "shn_upper": {
                             "sql_type": "character varying(255) DEFAULT 'void_unk'",
                             "rank": 8
                         },

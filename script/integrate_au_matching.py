@@ -74,15 +74,26 @@ def run(argv):
     print("[START INTEGRATE AU MATCHING] "+datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 
     try:
+        theme = 'au'
+        operation = None
+        table = []
+        country = args[0]
+
         if arg_level is None :
-            arg_level = str(conf['data']['operation']['au_matching']['lowest_level'][args[0]])
-        table = [ conf['data']['operation']['au_matching']['table_name_prefix'] + arg_level ]
+            operation = 'au_matching'
+            table = [ conf['data']['operation']['au_matching']['source_tables']['geometry_table']['name'] ]
+        else :
+            if country not in conf['data']['themes'][theme]['lowest_level']:
+                raise Exception("lowest_level not defined in conf file for country '"+country+"'")
+
+            operation = 'au_init' if arg_level == conf['data']['themes'][theme]['lowest_level'] else 'au_merging'
+            table = [ conf['data']['operation'][operation]['table_name_prefix'] + arg_level ]
 
         integrate_.integrate_operation(
             conf,
-            'au',
+            theme,
             table,
-            'au_matching',
+            operation,
             "_"+arg_suffix,
             False,
             False,

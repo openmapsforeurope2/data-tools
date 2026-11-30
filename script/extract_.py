@@ -17,6 +17,7 @@ def run(
     ymin,
     ymax,
     reset,
+    noData,
     verbose
 ):
     """
@@ -59,64 +60,65 @@ def run(
     for tb in tables:
         wTableName = create_table_.createWorkingTable(conf, mcd, theme, tb, suffix)
         wIdsTableName = create_table_.createWorkingIdsTable(conf, mcd, theme, tb, suffix)
-        sourceSchema = conf['data']['themes'][theme]['schema']
 
-        tableName = getTableName(sourceSchema, tb)
+        if not noData :
+            sourceSchema = conf['data']['themes'][theme]['schema']
+            tableName = getTableName(sourceSchema, tb)
 
-        # on recupère tous les noms de champs de la table
-        q = "SELECT string_agg(column_name,',') FROM information_schema.columns WHERE column_name NOT LIKE '%gcms%' and table_name = '"+tb+"' "+ ("AND table_schema = '"+sourceSchema+"'") if sourceSchema else ""
-        print(u'query: {}'.format(q[:500]), flush=True)
-        try:
-            cursor.execute(q)
-        except psycopg2.Error as e:
-            print(e)
-            raise
-        fields = cursor.fetchone()[0]
-
-        ids = None
-        if not reset :
-            # on recupere tout les ids deja extraits pour ne pas les extraires a nouveau
-            q3 = "SELECT string_agg("+conf['data']['common_fields']['id']+"::character varying,',') FROM "+wIdsTableName
-            print(u'query: {}'.format(q3[:500]), flush=True)
+            # on recupère tous les noms de champs de la table
+            q = "SELECT string_agg(column_name,',') FROM information_schema.columns WHERE column_name NOT LIKE '%gcms%' and table_name = '"+tb+"' "+ ("AND table_schema = '"+sourceSchema+"'") if sourceSchema else ""
+            print(u'query: {}'.format(q[:500]), flush=True)
             try:
-                cursor.execute(q3)
+                cursor.execute(q)
             except psycopg2.Error as e:
                 print(e)
                 raise
-            ids = cursor.fetchone()[0]
-            if ids is not None:
-                ids = ids.split(',')
-                ids = "','".join(ids)
+            fields = cursor.fetchone()[0]
 
-        query = ""
-        if reset : query += "DELETE FROM "+wTableName+";"
-        query += "INSERT INTO "+wTableName+" ("+fields+") SELECT "+fields+" FROM "+tableName
+            ids = None
+            if not reset :
+                # on recupere tout les ids deja extraits pour ne pas les extraires a nouveau
+                q3 = "SELECT string_agg("+conf['data']['common_fields']['id']+"::character varying,',') FROM "+wIdsTableName
+                print(u'query: {}'.format(q3[:500]), flush=True)
+                try:
+                    cursor.execute(q3)
+                except psycopg2.Error as e:
+                    print(e)
+                    raise
+                ids = cursor.fetchone()[0]
+                if ids is not None:
+                    ids = ids.split(',')
+                    ids = "','".join(ids)
 
-        where_statement_data = (("(" + where_statement_data + ") AND ") if where_statement_data else "") + " NOT gcms_detruit"
+            query = ""
+            if reset : query += "DELETE FROM "+wTableName+";"
+            query += "INSERT INTO "+wTableName+" ("+fields+") SELECT "+fields+" FROM "+tableName
 
-        query += (" WHERE " + where_statement_data) if where_statement_data else ""
-        
-        if not reset and ids is not None:
-            query += " AND "+conf['data']['common_fields']['id']+" NOT IN ('"+ids+"')"
+            where_statement_data = (("(" + where_statement_data + ") AND ") if where_statement_data else "") + " NOT gcms_detruit"
 
-        print(u'query: {}'.format(query[:500]), flush=True)
-        try:
-            cursor.execute(query)
-        except psycopg2.Error as e:
-            print(e)
-            raise
-        conn.commit()
+            query += (" WHERE " + where_statement_data) if where_statement_data else ""
+            
+            if not reset and ids is not None:
+                query += " AND "+conf['data']['common_fields']['id']+" NOT IN ('"+ids+"')"
 
-        # on enregistre tous les identifiants des objects extraits
-        q2 = "DELETE FROM "+wIdsTableName+";"
-        q2 += "INSERT INTO "+wIdsTableName+" ("+conf['data']['common_fields']['id']+") SELECT "+conf['data']['common_fields']['id']+" FROM "+wTableName
-        print(u'query: {}'.format(q2[:500]), flush=True)
-        try:
-            cursor.execute(q2)
-        except psycopg2.Error as e:
-            print(e)
-            raise
-        conn.commit()
+            print(u'query: {}'.format(query[:500]), flush=True)
+            try:
+                cursor.execute(query)
+            except psycopg2.Error as e:
+                print(e)
+                raise
+            conn.commit()
+
+            # on enregistre tous les identifiants des objects extraits
+            q2 = "DELETE FROM "+wIdsTableName+";"
+            q2 += "INSERT INTO "+wIdsTableName+" ("+conf['data']['common_fields']['id']+") SELECT "+conf['data']['common_fields']['id']+" FROM "+wTableName
+            print(u'query: {}'.format(q2[:500]), flush=True)
+            try:
+                cursor.execute(q2)
+            except psycopg2.Error as e:
+                print(e)
+                raise
+            conn.commit()
 
     cursor.close()
     conn.close()

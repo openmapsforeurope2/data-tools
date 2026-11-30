@@ -17,10 +17,11 @@ def run(argv):
     arg_ymin = None
     arg_ymax = None
     arg_noreset = False
+    arg_empty = False
     arg_verbose = False
     
     try:
-        opts, args = getopt.getopt(argv[1:], "c:T:t:d:s:x:X:y:Y:nv", [
+        opts, args = getopt.getopt(argv[1:], "c:T:t:d:s:x:X:y:Y:nev", [
             "conf=", 
             "theme=", 
             "table=",
@@ -30,7 +31,8 @@ def run(argv):
             "xmax=",
             "ymin=",
             "ymax=,"
-            "noreset", 
+            "noreset",
+            "empty",
             "verbose"
         ])
     except getopt.GetoptError as err:
@@ -58,6 +60,8 @@ def run(argv):
             arg_ymax = arg
         elif opt in ("-n", "--noreset"):
             arg_noreset = True
+        elif opt in ("-e", "--empty"):
+            arg_empty = True
         elif opt in ("-v", "--verbose"):
             arg_verbose = True
         
@@ -71,6 +75,7 @@ def run(argv):
     print('ymax:', arg_ymax)
     print('codes:', args)
     print('reset:', (not arg_noreset))
+    print('empty:', arg_empty)
     print('verbose:', arg_verbose)
 
     if arg_xmin is not None or arg_xmax is not None or arg_ymin is not None or arg_ymax is not None:
@@ -130,6 +135,7 @@ def run(argv):
             arg_ymin,
             arg_ymax,
             (not arg_noreset),
+            arg_empty,
             arg_verbose
         )
 

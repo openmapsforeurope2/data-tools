@@ -51,7 +51,15 @@
         },
         "update": {
             "suffix": "_up",
-            "area_suffix": "_up_area"
+            "area_suffix": "_up_area",
+            "out_of_update_areas": "_ofua"
+        },
+        "change_detection": {
+            "suffix": "_cd",
+            "fields":{
+                "id_ref": "id_ref",
+                "id_up": "id_up"
+            }
         },
         "validation": {
             "user": "postgres",
@@ -67,7 +75,8 @@
                 "h_schema": "tn",
                 "w_schema": "",
                 "u_schema": "tn",
-                "r_schema": "",
+                "r_schema": "tn",
+                "c_schema": "",
                 "v_schema": "validation",
                 "tables": [
                     "road_link",
@@ -91,7 +100,8 @@
                 "h_schema": "au",
                 "w_schema": "",
                 "u_schema": "au",
-                "r_schema": "public",
+                "r_schema": "au",
+                "c_schema": "",
                 "v_schema": "validation",
                 "tables": [
                     "administrative_boundary",
@@ -104,14 +114,29 @@
                     "administrative_unit_area_6",
                     "maritime_zone",
                     "administrative_hierarchy"
-                ]
+                ],
+                "lowest_level": {
+                    "ad": 1,
+                    "at": 5,
+                    "be": 5,
+                    "ch": 4,
+                    "cz": 4,
+                    "dk": 3,
+                    "es": 4,
+                    "fi": 5,
+                    "fr": 6,
+                    "li": 2,
+                    "lu": 3,
+                    "nl": 3
+                }
             },
             "ib": {
                 "schema": "ib",
                 "h_schema": "ib",
                 "w_schema": "",
                 "u_schema": "ib",
-                "r_schema": "public",
+                "r_schema": "ib",
+                "c_schema": "",
                 "v_schema": "validation",
                 "tables": [
                     "international_boundary_line",
@@ -125,7 +150,8 @@
                 "h_schema": "hy",
                 "w_schema": "",
                 "u_schema": "hy",
-                "r_schema": "public",
+                "r_schema": "hy",
+                "c_schema": "",
                 "v_schema": "validation",
                 "tables": [
                     "watercourse_link",
@@ -188,25 +214,47 @@
                 "final_step": ""
             },
             "au_matching": {
-                "table_name_prefix": "administrative_unit_area_",
                 "extraction_distance": {
                     "default": 1000
                 },
-                "lowest_level": {
-                    "ad": 1,
-                    "at": 5,
-                    "be": 5,
-                    "ch": 4,
-                    "cz": 4,
-                    "dk": 3,
-                    "es": 4,
-                    "fi": 5,
-                    "fr": 6,
-                    "li": 2,
-                    "lu": 3,
-                    "nl": 3
+                "source_tables":{
+                    "geometry_table":{
+                        "name": "basic_administrative_geometry",
+                        "fields":[
+                            "geom",
+                            "land_cover_type"
+                        ],
+                        "join_key": "shn",
+                        "group_by_fields": [
+                            "land_cover_type"
+                        ],
+                        "geometry_field": "geom"
+                    },
+                    "name_table":{
+                        "name": "administrative_name",
+                        "fields":[
+                            "country",
+                            "shn",
+                            "national_code",
+                            "name",
+                            "label",
+                            "national_level_code",
+                            "link_to_residence_of_authority",
+                            "valid_from",
+                            "valid_to"
+                        ],
+                        "level_field":"national_level",
+                        "join_key": "shn",
+                        "group_by_fields": [
+                            "shn"
+                        ]
+                    }                    
                 },
                 "final_step": "630"
+            },
+            "au_init": {
+                "table_name_prefix": "administrative_unit_area_",
+                "final_step": ""
             },
             "au_merging": {
                 "table_name_prefix": "administrative_unit_area_",

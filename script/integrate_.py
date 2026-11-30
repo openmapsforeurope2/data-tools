@@ -37,6 +37,27 @@ def getNumRec(cursor, numRec):
         numRec.append(str(cursor.fetchall()[0][0]))
     return numRec
 
+def clean_table(conf, cursor, currentNumrec, theme, table, toUp):
+    getNumRec(cursor, currentNumrec)
+
+    theme_schema = conf['data']['themes'][theme]['schema']
+    update_schema = conf['data']['themes'][theme]['u_schema']
+
+    targetSchema = update_schema if toUp else theme_schema
+    if toUp :
+        table += conf['data']['update']['suffix']
+    targetTableName = getTableName(targetSchema, table)
+
+    q = "UPDATE "+targetTableName+" SET gcms_detruit=TRUE WHERE gcms_detruit=FALSE;"
+    
+    print("CLEAN TABLE:")
+    print(q[:500])
+    try:
+        cursor.execute(q)
+    except psycopg2.Error as e:
+        print(e)
+        raise
+
 def integrate_table_(conf, cursor, currentNumrec, theme, table, wTableName, wIdsTableName, toUp, noHistory):
     # étape préliminaire de suppression des objets possédant des géométries nulles
     q00 = "DELETE FROM "+wTableName+" WHERE "+conf['data']['common_fields']['geometry']+" IS NULL"
@@ -239,6 +260,7 @@ def integrate_table_(conf, cursor, currentNumrec, theme, table, wTableName, wIds
 
         # mise à jour
         q10 = "UPDATE "+targetTableName+" SET "
+        q10 += "gcms_detruit = false," # pour ressusciter les objets détruits le cas échéant
         for field in _fields.split(","):
             value = wTableName+"."+field
             if field == id_field:
@@ -249,7 +271,7 @@ def integrate_table_(conf, cursor, currentNumrec, theme, table, wTableName, wIds
             #     value = "NOW()"
 
             q10 += field+" = "+value+","
-
+        
         # q10 += numrec_field+" = "+currentNumrec+","
         # q10 += "gcms_date_modification = NOW(),"
         # q10 += "gcms_date_destruction = NULL "
@@ -318,10 +340,12 @@ def integrate_operation(
             prefix = ""
             if operation is None:
                 prefix = ""
-            elif operation in "net_point_matching":
+            elif operation in ["net_point_matching"]:
                 prefix = conf['data']['operation']['net_matching']['themes'][theme]['tables'][tb]['final_step']
             elif operation in ["area_matching"]:
                 prefix = conf['data']['operation'][operation]['themes'][theme]['tables'][tb]['final_step']
+            elif operation in ["au_init", "au_merging"]:
+                clean_table(conf, cursor, currentNumrec, theme, tb, toUp)
             else :
                 # cas : au_merging, au_matching, cleaning
                 prefix = conf['data']['operation'][operation]['final_step']
@@ -331,7 +355,8 @@ def integrate_operation(
 
             wIdsTableName = create_table_.getWorkingIdsTablename(conf, theme, tb, suffix)
             wTableName = prefix + create_table_.getWorkingTablename(conf, theme, tb, suffix)
-            
+
+        
         table_nb_obj = integrate_table_(conf, cursor, currentNumrec, theme, tb, wTableName, wIdsTableName, toUp, noHistory)
         rec_nb_obj += table_nb_obj
 
@@ -349,6 +374,10 @@ def integrate_operation(
     # ALTER TABLE tn.railway_link ENABLE TRIGGER ign_gcms_history_trigger;
 
     # on enregistre l'objet reconciliation
+    theme_schema = conf['data']['themes'][theme]['schema']
+    update_schema = conf['data']['themes'][theme]['u_schema']
+    targetSchema = update_schema if toUp else theme_schema
+    targetTables = [getTableName(targetSchema, tb) for tb in tables]
         #numéro de réconciliation
         #numéro de client
         #classes impactées
@@ -364,7 +393,7 @@ def integrate_operation(
     q10 = "SELECT ign_gcms_finalize_transaction(" \
             +currentNumrec[0]+',' \
             "-1," \
-            "'"+",".join(tables)+"'," \
+            "'"+",".join(targetTables)+"'," \
             "NULL," \
             "NULL," \
             "'MAJ'," \
