@@ -43,7 +43,9 @@ def run(
             
         for country in  countryCodes:
             if country not in conf['data']['themes'][theme]['lowest_level']:
-                raise "lowest_level not defined in conf file for country '"+country+"'"
+                raise ValueError(
+                    f"lowest_level not defined in conf file for country '{country}'"
+                )
             
             lowestLevel = conf['data']['themes'][theme]["lowest_level"][country]
             lowestLevelStr = levelToString(lowestLevel)
@@ -88,8 +90,8 @@ def run(
                 for f in targetFields
             ]
             
-            if 'level_field' not in geometryTableConf and 'level_field' not in nameTableConf : 
-                raise "level_field not defined in configuration"
+            if 'level_field' not in geometryTableConf and 'level_field' not in nameTableConf:
+                raise ValueError("level_field not defined in configuration")
             
             levelFieldName = (geometryTableAlias + "." + geometryTableConf['level_field']) if 'level_field' in geometryTableConf else (nameTableAlias + "." + nameTableConf['level_field'])
             countryFieldName = conf['data']['common_fields']['country']
